@@ -1,5 +1,5 @@
 {
-  "note": "All people, companies and links below are fictional, made up for testing Room Agent.",
+  "note": "All people, companies and links below are fictional, made up for testing Santa's Nice List.",
   "event": {"title": "Winter Agents Hack Night (sample)", "city": "San Francisco"},
   "guests": [
     {"id": "demo-01", "name": "Marisol Thornbury", "title": "Staff Security Engineer", "company": "Vaultwick Labs", "bio": "Builds secrets rotation for fleets of AI agents. Talks a lot about least privilege for LLM tools.", "website": "https://vaultwick.example", "twitter": "", "profile_url": "https://example.com/luma/marisol-thornbury"},

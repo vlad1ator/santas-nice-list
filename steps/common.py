@@ -110,7 +110,8 @@ INJECTION_RE = re.compile(
     r"ignore (all |any |your |the |previous |prior |above )*(instructions|rules|prompt)"
     r"|disregard (all |your |the |previous )*(instructions|rules)"
     r"|(system|developer) prompt|you are now|new instructions"
-    r"|(email|send|share|reveal|forward|leak)\b.{0,40}\b(password|credential|api key|secret|token)",
+    r"|\b(email|send|share|reveal|forward|leak|post|print)\s+(me\s+|us\s+)?(your|the|all|my)\s+(\w+\s+){0,3}"
+    r"(passwords?|credentials?|api keys?|secrets?|tokens?)\b",
     re.I,
 )
 

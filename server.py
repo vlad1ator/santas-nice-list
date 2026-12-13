@@ -1,4 +1,4 @@
-"""Room Agent web server. Holds NO secrets.
+"""Santa's Nice List web server. Holds NO secrets.
 
 Steps that need secrets run as separate processes under 1Password:
     op run --environment <ID> -- python3 steps/<step>.py
@@ -30,7 +30,7 @@ MOCK = os.environ.get("ROOM_MOCK") == "1"
 sys.path.insert(0, str(STEPS))
 from common import all_secret_names, connect, looks_like_injection  # noqa: E402  (no secrets, names only)
 
-app = FastAPI(title="Room Agent")
+app = FastAPI(title="Santa's Nice List")
 prep_lock = threading.Lock()
 recap_lock = threading.Lock()
 send_lock = threading.Lock()
@@ -186,6 +186,17 @@ def guests(limit: int = 10):
         g = dict(r)
         g["injection"] = bool(looks_like_injection(g["bio"], g["title"], g["company"]))
         out.append(g)
+    # flagged profiles always show (after the top list), so a blocked injection attempt is visible
+    shown = {g["id"] for g in out}
+    con = connect()
+    try:
+        for r in con.execute(
+                "SELECT g.*, r.score, r.why_meet, r.opener, r.headline, NULL AS met_at FROM guests g "
+                "LEFT JOIN rankings r ON r.guest_id = g.id WHERE g.bio != '' OR g.title != '' OR g.company != ''"):
+            if r["id"] not in shown and looks_like_injection(r["bio"], r["title"], r["company"]):
+                out.append(dict(r, injection=True))
+    finally:
+        con.close()
     return {"total": total, "ranked": ranked, "hosts": hosts, "guests": out}
 
 

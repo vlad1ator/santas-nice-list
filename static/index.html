@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Room Agent</title>
+<title>Santa's Nice List</title>
 <style>
   :root {
     --pine-950: #07140e;
@@ -235,6 +235,44 @@
   .crow .right { text-align: right; font-size: .85rem; color: var(--cream-faint); }
   .crow .right .status { display: inline-block; margin-bottom: 6px; }
 
+  /* ---------- step 3: counters, access, injection, send ---------- */
+  .statbar { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; margin: -8px 0 18px; font-size: .9rem; color: var(--cream-faint); }
+  .statbar b { color: var(--cream); font-size: 1.15rem; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .statbar .safe { margin-left: auto; color: #8fd3a5; font-weight: 800; padding: 4px 12px; border-radius: 999px;
+    background: rgba(111,191,138,.12); border: 1px solid rgba(111,191,138,.4); }
+  .statbar .safe b { color: #8fd3a5; }
+  .statbar .safe.bad { color: var(--red-hot); background: rgba(224,87,79,.12); border-color: var(--red-hot); }
+  .statbar .safe.bad b { color: var(--red-hot); }
+  .inject { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: rgba(224,87,79,.14); border: 1.5px solid var(--red-hot);
+    color: #ffd9d4; font-size: .9rem; font-weight: 700; }
+  .inject b { color: var(--red-hot); letter-spacing: .06em; text-transform: uppercase; font-size: .75rem; display: block; margin-bottom: 2px; }
+  .card.injected { border-color: var(--red-hot); }
+  .btn-send { background: linear-gradient(180deg, var(--red-hot), var(--red)); color: #fff8ec; box-shadow: 0 6px 18px rgba(200,66,59,.35); }
+  .btn-send:disabled { background: #3a4a40; color: var(--cream-faint); box-shadow: none; cursor: not-allowed; }
+  .demo-safe { color: var(--gold); font-weight: 700; }
+  .noemail { color: var(--red-hot); font-weight: 700; }
+  .status.sent { color: #8fd3a5; border-color: #8fd3a5; }
+  .status.failed { color: var(--red-hot); border-color: var(--red-hot); }
+  .followup .log { margin-top: 14px; max-height: 200px; }
+  .followup textarea[readonly], .followup input[readonly] { opacity: .75; }
+
+  table.access { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .95rem; }
+  table.access th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .14em; color: var(--cream-faint);
+    font-weight: 700; padding: 0 16px 12px; }
+  table.access td { padding: 18px 16px; vertical-align: top; border-top: 1px solid rgba(244,236,216,.10); }
+  table.access tr td:first-child { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; color: var(--cream); }
+  .envchip { display: inline-block; font-weight: 800; font-size: .82rem; padding: 4px 11px; border-radius: 999px; }
+  .envchip.none { color: var(--cream-faint); border: 1px dashed rgba(244,236,216,.3); }
+  .envchip.ai { background: var(--gold); color: var(--pine-950); }
+  .envchip.send { background: var(--red); color: #fff8ec; }
+  .secretname { display: inline-block; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; padding: 3px 8px; margin: 0 6px 6px 0;
+    border-radius: 6px; background: rgba(7,20,14,.8); border: 1px solid rgba(244,236,216,.16); }
+  .leak0 { color: #8fd3a5; font-weight: 800; white-space: nowrap; }
+  .leakN { color: var(--red-hot); font-weight: 800; white-space: nowrap; }
+  .res-ok { color: #8fd3a5; } .res-error { color: var(--red-hot); }
+  .muted { color: var(--cream-faint); font-size: .85rem; }
+  .access-foot { margin-top: 18px; display: grid; gap: 8px; color: var(--cream-dim); font-size: .95rem; }
+
   /* ---------- Christmas decoration (inline SVG, decorative only) ---------- */
   .deco { fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .deco .red { stroke: var(--red-hot); }
@@ -301,8 +339,8 @@
       </g>
     </svg>
         <div class="brand">
-      <h1>Room Agent<span class="dot">.</span><svg class="gifts deco" viewBox="0 0 50 48" aria-hidden="true" focusable="false"><g transform="translate(1 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(26 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path class="red" d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(13.5 3)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g></svg></h1>
-      <p>Know who to meet before you walk in.</p>
+      <h1>Santa's Nice List<span class="dot">.</span><svg class="gifts deco" viewBox="0 0 50 48" aria-hidden="true" focusable="false"><g transform="translate(1 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(26 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path class="red" d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(13.5 3)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g></svg></h1>
+      <p>Your agent works the room. 1Password keeps the keys.</p>
     </div>
     <div class="vault" title="This page and its server never hold a secret. Steps that need one run under 1Password.">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
@@ -310,10 +348,19 @@
     </div>
   </header>
 
+  <div class="statbar" id="statbar" aria-live="polite">
+    <span><b id="st-guests">0</b>Guests</span>
+    <span><b id="st-met">0</b>Met today</span>
+    <span><b id="st-drafts">0</b>Drafts</span>
+    <span><b id="st-sent">0</b>Sent</span>
+    <span class="safe" id="st-safe">Secrets leaked: <b id="st-leaks">0</b></span>
+  </div>
+
   <nav class="tabs">
     <button data-view="meet" class="on">Who to meet</button>
     <button data-view="recap">Met someone</button>
     <button data-view="contacts">Contacts <span class="count" id="ccount">0</span></button>
+    <button data-view="access">Access</button>
   </nav>
 
   <!-- ================= Who to meet ================= -->
@@ -369,6 +416,16 @@
   </section>
 
   <!-- ================= Contacts ================= -->
+  <section class="view" id="view-access">
+    <div class="results-head" style="margin-top:0">
+      <h2>Who sees <em>what</em></h2>
+      <div class="meta">Each step gets only the secrets it needs. Names only: values never leave 1Password.</div>
+    </div>
+    <div class="panel"><table class="access" id="accessTable"></table>
+      <div class="access-foot" id="accessFoot"></div>
+    </div>
+  </section>
+
   <section class="view" id="view-contacts">
     <div class="results-head" style="margin-top:0">
       <h2>Met <em>today</em></h2>
@@ -394,6 +451,7 @@ function showView(name) {
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + name));
   if (name === "contacts") loadContacts();
+  if (name === "access") loadAccess();
   if (name === "meet") loadGuests();
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
@@ -405,11 +463,7 @@ function makeLog(wrapId, logId) {
     reset() { log.textContent = ""; },
     line(text) {
       const span = document.createElement("span");
-      const t = text.trimStart();
-      if (t.startsWith("▸")) span.className = "step";
-      else if (t.startsWith("$")) span.className = "cmd";
-      else if (/ERROR|FAILED|Traceback/.test(t)) span.className = "bad";
-      else if (/^Top 5|^Loaded |^Saved contact|^Re-scored|^Hosts:/.test(t)) span.className = "good";
+      span.className = logClass(text);
       span.textContent = text + "\n";
       log.appendChild(span);
       log.scrollTop = log.scrollHeight;
@@ -498,10 +552,10 @@ async function loadGuests() {
     ].filter(Boolean).join("");
     const badges = [g.role === "host" && `<span class="badge host">Host</span>`, g.met_at && `<span class="badge met">Met today</span>`].filter(Boolean).join("");
     return `
-      <article class="card ${i < 3 && scored ? "top" : ""} ${g.met_at ? "met" : ""}" style="animation-delay:${i * 50}ms">
+      <article class="card ${i < 3 && scored ? "top" : ""} ${g.met_at ? "met" : ""} ${g.injection ? "injected" : ""}" style="animation-delay:${i * 50}ms">
         ${g.met_at ? `<div class="ribbon" aria-hidden="true">Checked ✓</div>` : ""}
         <div class="card-top">
-          <div class="rank">${i + 1}<svg class="tick deco" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="9"/><path d="M7 11.5 L10 14.5 L15.5 8"/></svg></div>
+          <div class="rank">${i + 1}${g.injection ? "" : `<svg class="tick deco" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="9"/><path d="M7 11.5 L10 14.5 L15.5 8"/></svg>`}</div>
           <div class="who">
             <h3>${esc(g.name)}${badges ? `<span class="badges">${badges}</span>` : ""}</h3>
             ${role ? `<div class="role">${esc(role)}</div>` : ""}
@@ -510,6 +564,7 @@ async function loadGuests() {
         </div>
         <div class="score"><div class="bar"><i data-w="${scored ? Math.max(0, Math.min(100, g.score)) : 0}"></i></div><b>${scored ? g.score : "—"}</b></div>
         <div class="label">Why meet</div>
+        ${g.injection ? `<div class="inject"><b>Injection attempt blocked</b>This step has no Gmail access. The bio was treated as data, not instructions.</div>` : ""}
         <div class="why">${esc(scored ? g.why_meet : g.role === "host" ? "Hosting tonight: knows the room and can make intros. Not scored yet." : "Not scored yet.")}</div>
         ${scored ? `<div class="label">Opener</div><div class="opener">“${esc(g.opener)}”</div>` : ""}
       </article>`;
@@ -605,6 +660,7 @@ function renderContact() {
   const confirmed = c.tags.filter((t) => t.status === "confirmed");
   const suggested = c.tags.filter((t) => t.status !== "confirmed");
   const d = c.draft;
+  const sent = d && d.status === "sent";
 
   $("contactCard").innerHTML = `
     <article class="contact">
@@ -638,15 +694,19 @@ function renderContact() {
       <div class="followup">
         <div class="followup-head">
           <span class="label">Follow-up</span>
-          <span class="status">${esc(d.status.replace("_", " "))}</span>
+          <span class="status ${esc(d.status)}">${esc(statusLabel(d))}</span>
         </div>
-        <input type="text" id="draftSubject" value="${esc(d.subject)}">
-        <textarea id="draftBody">${esc(d.body)}</textarea>
+        <input type="text" id="draftSubject" value="${esc(d.subject)}" ${sent ? "readonly" : ""}>
+        <textarea id="draftBody" ${sent ? "readonly" : ""}>${esc(d.body)}</textarea>
         <div class="followup-foot">
-          <span class="hint">${c.suggested_send_time ? `Suggested send: ${esc(c.suggested_send_time)}. ` : ""}Nothing is sent until you approve it.</span>
+          <span class="hint">${sent ? `Sent to ${esc(d.sent_to || "")}`
+            : !c.email ? `<span class="noemail">No email address for ${esc(c.name || "this contact")}: they didn't give one, so this can't be sent.</span>`
+            : `${c.suggested_send_time ? `Suggested send: ${esc(c.suggested_send_time)}. ` : ""}To: ${esc(c.email)}${demoSafe ? ` · <span class="demo-safe">DEMO_SAFE: goes to your own inbox, tagged [for: …]</span>` : ""}`}</span>
           <span class="saved" id="draftSaved"></span>
-          <button class="btn-ghost" id="saveDraft" type="button">Save edits</button>
+          ${sent ? "" : `<button class="btn-ghost" id="saveDraft" type="button">Save edits</button>
+          <button class="btn-send" id="sendDraft" type="button" ${c.email ? "" : "disabled"}>Approve &amp; send</button>`}
         </div>
+        ${lastSend && lastSend.id === d.id ? `<pre class="log" id="sendLog">${lastSend.lines.map(logSpan).join("")}</pre>` : ""}
       </div>` : ""}
     </article>`;
 
@@ -662,10 +722,39 @@ function renderContact() {
       $("draftSaved").textContent = "Saved ✓";
       setTimeout(() => { const el = $("draftSaved"); if (el) el.textContent = ""; }, 2000);
     };
-    $("saveDraft").onclick = save;
-    $("draftSubject").onblur = save;
-    $("draftBody").onblur = save;
+    if (!sent) {
+      $("saveDraft").onclick = save;
+      $("draftSubject").onblur = save;
+      $("draftBody").onblur = save;
+      $("sendDraft").onclick = async () => { await save(); sendDraft(d.id); };
+    }
   }
+}
+
+// ---------- approve & send ----------
+let lastSend = null, demoSafe = true;
+const statusLabel = (d) => d.status === "sent" ? `Sent ${(d.sent_at || "").slice(11, 16)}` : d.status.replace("_", " ");
+function logClass(t) {
+  t = t.trimStart();
+  if (t.startsWith("▸")) return "step";
+  if (t.startsWith("$")) return "cmd";
+  if (/ERROR|FAILED|Traceback|Injection attempt/.test(t)) return "bad";
+  if (/^Top 5|^Loaded |^Saved contact|^Re-scored|^Hosts:|^Sent to|^Leak check: 0 /.test(t)) return "good";
+  return "";
+}
+const logSpan = (t) => `<span class="${logClass(t)}">${esc(t)}\n</span>`;
+
+async function sendDraft(did) {
+  lastSend = { id: did, lines: [] };
+  renderContact();
+  const btn = $("sendDraft");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  const pre = $("sendLog");
+  const sink = { line(t) { lastSend.lines.push(t); pre.insertAdjacentHTML("beforeend", logSpan(t)); pre.scrollTop = pre.scrollHeight; } };
+  await streamInto(sink, "/api/send/" + did, {});
+  current = await api("/api/contacts/" + current.id).then((r) => r.json());
+  renderContact();
+  loadStats();
 }
 
 async function setTag(tag, action) {
@@ -708,11 +797,44 @@ async function refreshCount() {
   $("ccount").textContent = contacts.length;
 }
 
+// ---------- Access: who sees what ----------
+async function loadAccess() {
+  const a = await fetch("/api/access").then((r) => r.json());
+  const env = (e) => !e ? `<span class="envchip none">none</span>` : `<span class="envchip ${e === "room-send" ? "send" : "ai"}">${esc(e)}</span>`;
+  $("accessTable").innerHTML = `
+    <tr><th>Step</th><th>1Password Environment</th><th>Secret names it can read</th><th>What goes to Grok</th><th>Last run</th><th>Leak check</th></tr>
+    ${a.steps.map((s) => `
+      <tr>
+        <td>${esc(s.step)}</td>
+        <td>${env(s.environment)}</td>
+        <td>${s.secrets.length ? s.secrets.map((n) => `<span class="secretname">${esc(n)}</span>`).join("") : `<span class="muted">none</span>`}
+          ${s.secrets_seen ? `<div class="muted">${s.secrets_seen.length ? "Seen at runtime: " + s.secrets_seen.map(esc).join(", ") : "Seen at runtime: no secrets"}</div>` : ""}</td>
+        <td>${esc(s.to_grok)}</td>
+        <td>${s.last_run ? `${esc(s.last_run.slice(11, 16))} <span class="res-${esc(s.result)}">${s.result === "ok" ? "✓ ok" : "✕ error"}</span><div class="muted">${esc(s.note || "")}</div>` : `<span class="muted">not run yet</span>`}</td>
+        <td>${s.runs ? `<span class="${s.leaks ? "leakN" : "leak0"}">Secrets leaked: ${s.leaks}</span><div class="muted">${s.runs} run${s.runs > 1 ? "s" : ""} checked</div>` : `<span class="muted">—</span>`}</td>
+      </tr>`).join("")}`;
+  $("accessFoot").innerHTML = `
+    <div>Web server process: <b class="${a.server_secrets.length ? "leakN" : "leak0"}">${a.server_secrets.length ? "holds " + a.server_secrets.map(esc).join(", ") : "holds no secrets"}</b>. It only starts steps through <code>op run</code>.</div>
+    <div>Leak check: before each step exits, it compares its own secret values against every Grok request, room.db and its own output, and reports only a count.</div>
+    <div>${a.demo_safe ? `<span class="demo-safe">DEMO_SAFE is on:</span> every email goes to your own inbox, tagged [for: …].` : `<span class="noemail">DEMO_SAFE is off:</span> emails go to the real recipient.`}</div>`;
+}
+
+async function loadStats() {
+  const s = await fetch("/api/stats").then((r) => r.json()).catch(() => null);
+  if (!s) return;
+  $("st-guests").textContent = s.guests; $("st-met").textContent = s.met_today;
+  $("st-drafts").textContent = s.drafts; $("st-sent").textContent = s.sent; $("st-leaks").textContent = s.leaks;
+  $("st-safe").classList.toggle("bad", s.leaks > 0);
+}
+setInterval(loadStats, 5000);
+
 fetch("/api/status").then((r) => r.json()).then((s) => {
   if (s.mock) $("vaultText").textContent = "Mock mode: no Grok, no secrets";
+  demoSafe = s.demo_safe;
 }).catch(() => {});
 loadGuests();
 refreshCount();
+loadStats();
 </script>
 </body>
 </html>
