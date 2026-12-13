@@ -1,0 +1,32 @@
+{
+  "environments": {
+    "room-ai": "qc4mtbpjoj4uaqylehrcktokky",
+    "room-send": "acgzpyktgesfoxrfqgfaunpmx4"
+  },
+  "steps": {
+    "fetch_guests": {
+      "environment": null,
+      "secrets": [],
+      "to_grok": "Nothing (no AI in this step)"
+    },
+    "rank_guests": {
+      "environment": "room-ai",
+      "secrets": ["XAI_API_KEY"],
+      "to_grok": "Public guest fields (name, role, bio, company, title, website, X) + me.md"
+    },
+    "recap": {
+      "environment": "room-ai",
+      "secrets": ["XAI_API_KEY"],
+      "to_grok": "Your recap text, me.md, guest names and roles"
+    },
+    "send_email": {
+      "environment": "room-send",
+      "secrets": ["GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"],
+      "to_grok": "Nothing (no AI in this step)"
+    }
+  },
+  "demo_safe": true,
+  "model": "grok-4.7",
+  "batch_size": 15,
+  "parallel": 4
+}

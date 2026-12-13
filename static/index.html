@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room Agent</title>
+<style>
+  :root {
+    --pine-950: #07140e;
+    --pine-900: #0b1f16;
+    --pine-800: #11291e;
+    --pine-700: #183a2b;
+    --pine-600: #24503c;
+    --cream: #f4ecd8;
+    --cream-dim: #c9c0a8;
+    --cream-faint: #8f9a88;
+    --ink: #13261c;
+    --ink-dim: #55614f;
+    --red: #c8423b;
+    --red-hot: #e0574f;
+    --gold: #d9b25b;
+    --gold-soft: rgba(217, 178, 91, .16);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--cream);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; line-height: 1.45;
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(217,178,91,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(200,66,59,.10), transparent 60%),
+      linear-gradient(180deg, var(--pine-900), var(--pine-950));
+    background-attachment: fixed;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 18%, var(--cream) 50%, transparent 51%),
+      radial-gradient(1px 1px at 33% 72%, var(--cream) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 58% 34%, var(--cream) 50%, transparent 51%),
+      radial-gradient(1px 1px at 77% 81%, var(--cream) 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 91% 22%, var(--cream) 50%, transparent 51%),
+      radial-gradient(1px 1px at 46% 9%, var(--cream) 50%, transparent 51%);
+    background-size: 640px 480px;
+  }
+  main { position: relative; max-width: 1280px; margin: 0 auto; padding: 48px 40px 96px; }
+
+  header { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+  .brand h1 { margin: 0; font-size: 3.4rem; letter-spacing: -.02em; line-height: 1; font-weight: 800; }
+  .brand h1 .dot { color: var(--red); }
+  .brand p { margin: 10px 0 0; color: var(--cream-dim); font-size: 1.1rem; }
+  .vault {
+    display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px;
+    background: var(--gold-soft); border: 1px solid rgba(217,178,91,.35); color: var(--gold);
+    font-size: .85rem; font-weight: 600;
+  }
+  .vault svg { width: 18px; height: 18px; }
+
+  nav.tabs { display: flex; gap: 8px; margin-bottom: 26px; border-bottom: 1px solid rgba(244,236,216,.10); }
+  nav.tabs button {
+    background: none; color: var(--cream-faint); border-radius: 12px 12px 0 0; padding: 14px 22px; font-size: 1.05rem;
+    border-bottom: 3px solid transparent; margin-bottom: -1px;
+  }
+  nav.tabs button:hover { color: var(--cream); }
+  nav.tabs button.on { color: var(--cream); border-bottom-color: var(--red); }
+  nav.tabs .count { display: inline-block; min-width: 1.6em; padding: 0 .45em; margin-left: 6px; border-radius: 999px;
+    background: var(--gold-soft); color: var(--gold); font-size: .8rem; }
+  .view { display: none; }
+  .view.on { display: block; }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(36,80,60,.45), rgba(17,41,30,.65));
+    border: 1px solid rgba(244,236,216,.10); border-radius: var(--radius); padding: 28px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(244,236,216,.06);
+  }
+  .controls { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: end; }
+  label.field span, .label {
+    display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .14em; color: var(--cream-faint); margin-bottom: 8px;
+  }
+  input[type=text], textarea, select {
+    width: 100%; font: inherit; font-size: 1.05rem; color: var(--cream);
+    background: rgba(7,20,14,.7); border: 1px solid rgba(244,236,216,.16); border-radius: 12px; padding: 16px 18px; outline: none;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+  textarea { resize: vertical; line-height: 1.5; }
+  button {
+    font: inherit; font-weight: 700; border-radius: 12px; cursor: pointer; border: 0;
+    padding: 16px 22px; font-size: 1.05rem; transition: transform .08s ease, background .2s ease, opacity .2s;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .btn-ghost { background: transparent; color: var(--cream); border: 1px solid rgba(244,236,216,.25); }
+  .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+  .btn-go {
+    background: linear-gradient(180deg, var(--red-hot), var(--red)); color: #fff8ec;
+    padding: 16px 32px; font-size: 1.2rem; box-shadow: 0 8px 24px rgba(200,66,59,.35);
+  }
+  .btn-go:hover:not(:disabled) { background: linear-gradient(180deg, #ea6a62, var(--red-hot)); }
+  .picked { margin-top: 10px; color: var(--gold); font-size: .9rem; min-height: 1.3em; }
+
+  .log-wrap { margin-top: 22px; display: none; }
+  .log-wrap.show { display: block; }
+  .log-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; color: var(--cream-faint); font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+  .running .pulse { animation: pulse 1.4s infinite; }
+  .ok .pulse { background: #6fbf8a; }
+  .err .pulse { background: var(--red-hot); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,178,91,.6); } 70% { box-shadow: 0 0 0 12px rgba(217,178,91,0); } 100% { box-shadow: 0 0 0 0 rgba(217,178,91,0); } }
+  .log {
+    margin: 0; max-height: 280px; overflow: auto; padding: 18px 20px; border-radius: 12px;
+    background: rgba(4,12,8,.75); border: 1px solid rgba(244,236,216,.08);
+    font: .82rem/1.6 ui-monospace, "SF Mono", Menlo, monospace; color: var(--cream-dim); white-space: pre-wrap;
+  }
+  .log .step { color: var(--gold); font-weight: 700; }
+  .log .cmd { color: var(--cream-faint); }
+  .log .bad { color: var(--red-hot); font-weight: 700; }
+  .log .good { color: #8fd3a5; }
+
+  .results-head { display: flex; align-items: baseline; justify-content: space-between; margin: 52px 0 20px; gap: 16px; flex-wrap: wrap; }
+  .results-head h2 { margin: 0; font-size: 2rem; letter-spacing: -.01em; }
+  .results-head h2 em { font-style: normal; color: var(--gold); }
+  .results-head .meta { color: var(--cream-faint); font-size: .95rem; }
+
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  .card {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgba(24,58,43,.85), rgba(11,31,22,.92));
+    border: 1px solid rgba(244,236,216,.10); border-radius: var(--radius); padding: 26px 28px 24px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.3); animation: rise .45s ease both;
+  }
+  .card.top { border-color: rgba(217,178,91,.45); }
+  .card.top::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--red), var(--gold), var(--red)); }
+  .card.met { border-color: var(--red); box-shadow: 0 0 0 2px rgba(200,66,59,.5), 0 14px 40px rgba(0,0,0,.3); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .card-top { display: flex; gap: 18px; align-items: flex-start; }
+  .rank {
+    flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center;
+    background: var(--gold-soft); color: var(--gold); font-weight: 800; font-size: 1.3rem; border: 1px solid rgba(217,178,91,.3);
+  }
+  .who { min-width: 0; flex: 1; }
+  .who h3 { margin: 0; font-size: 1.55rem; line-height: 1.15; letter-spacing: -.01em; }
+  .who .role { margin-top: 4px; color: var(--cream-dim); font-size: 1rem; }
+  .badges { display: inline-flex; gap: 6px; vertical-align: middle; margin-left: 8px; }
+  .badge { font-size: .62rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; }
+  .badge.host { background: var(--gold); color: var(--pine-950); }
+  .badge.met { background: var(--red); color: #fff8ec; }
+  .links { margin-top: 6px; display: flex; gap: 14px; font-size: .8rem; }
+  .links a { color: var(--cream-faint); text-decoration: none; border-bottom: 1px dotted currentColor; }
+  .links a:hover { color: var(--gold); }
+  .score { margin: 20px 0 18px; display: flex; align-items: center; gap: 14px; }
+  .bar { flex: 1; height: 12px; border-radius: 999px; background: rgba(244,236,216,.08); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: inherit; width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1); background: linear-gradient(90deg, var(--red), var(--gold)); }
+  .score b { font-size: 1.5rem; min-width: 2.4ch; text-align: right; font-variant-numeric: tabular-nums; }
+  .why { font-size: 1.08rem; margin-bottom: 16px; }
+  .opener {
+    font-size: 1.08rem; font-style: italic; border-left: 3px solid var(--red); padding: 4px 0 4px 16px;
+    background: linear-gradient(90deg, rgba(200,66,59,.10), transparent); border-radius: 0 8px 8px 0;
+  }
+  .empty { text-align: center; padding: 64px 24px; color: var(--cream-faint); font-size: 1.1rem; border: 1px dashed rgba(244,236,216,.15); border-radius: var(--radius); }
+  .empty strong { color: var(--cream); display: block; font-size: 1.4rem; margin-bottom: 6px; }
+
+  /* ---------- Met someone ---------- */
+  #recapText { min-height: 220px; font-size: 1.15rem; }
+  .recap-actions { display: flex; gap: 14px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .recap-actions select { width: auto; padding: 14px 16px; }
+  .ptt { display: inline-flex; align-items: center; gap: 10px; background: var(--pine-700); color: var(--cream); border: 1px solid rgba(244,236,216,.2); user-select: none; touch-action: none; }
+  .ptt svg { width: 22px; height: 22px; }
+  .ptt.live { background: var(--red); border-color: var(--red-hot); box-shadow: 0 0 0 6px rgba(200,66,59,.25); }
+  .recap-actions .spacer { flex: 1; }
+  .hint { color: var(--cream-faint); font-size: .85rem; }
+
+  .contact {
+    margin-top: 34px; background: var(--cream); color: var(--ink); border-radius: 22px; padding: 34px 38px 30px;
+    box-shadow: 0 0 0 4px var(--red), 0 0 0 9px rgba(200,66,59,.18), 0 24px 70px rgba(0,0,0,.45);
+    animation: rise .45s ease both;
+  }
+  .contact-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .contact h2 { margin: 0; font-size: 2.6rem; line-height: 1.05; letter-spacing: -.02em; }
+  .contact .sub { margin-top: 6px; font-size: 1.15rem; color: var(--ink-dim); }
+  .contact .building { margin-top: 10px; font-size: 1.02rem; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { font-size: .78rem; font-weight: 800; padding: 6px 12px; border-radius: 999px; letter-spacing: .04em; border: 1.5px solid transparent; }
+  .pill.P1 { background: var(--red); color: #fff8ec; }
+  .pill.P2 { background: var(--gold); color: var(--ink); }
+  .pill.P3 { background: #d8d0bb; color: var(--ink-dim); }
+  .pill.hot { border-color: var(--red); color: var(--red); }
+  .pill.warm { border-color: #b8892e; color: #8a6413; }
+  .pill.cool { border-color: #6b8a7a; color: #3e5c4c; }
+  .pill.match { background: var(--pine-700); color: var(--cream); }
+  .pill.nomatch { background: #e6dec8; color: var(--ink-dim); }
+  .rows { margin-top: 24px; display: grid; grid-template-columns: 190px 1fr; border-top: 1px solid #ddd3bb; }
+  .rows > div { padding: 12px 0; border-bottom: 1px solid #ddd3bb; font-size: 1.05rem; }
+  .rows .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .14em; color: var(--ink-dim); padding-top: 16px; font-weight: 700; }
+  .rows .v.none { color: #a59d88; }
+  .rows ul { margin: 0; padding-left: 1.1em; }
+  .due { color: var(--red); font-weight: 700; white-space: nowrap; }
+
+  .tags { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .chip { font-size: .9rem; font-weight: 700; padding: 8px 14px; border-radius: 999px; }
+  .chip.on { background: var(--pine-700); color: var(--cream); display: inline-flex; gap: 8px; align-items: center; }
+  .chip.on .x { cursor: pointer; opacity: .6; font-weight: 400; }
+  .chip.on .x:hover { opacity: 1; }
+  .chip.maybe { background: transparent; color: var(--red); border: 2px dashed var(--red); cursor: pointer; }
+  .chip.maybe:hover { background: rgba(200,66,59,.08); }
+  .tag-input { width: 190px !important; padding: 8px 14px !important; font-size: .9rem !important; border-radius: 999px !important;
+    background: #fffaf0 !important; color: var(--ink) !important; border: 1.5px solid #d3c9ae !important; }
+
+  .followup { margin-top: 26px; background: var(--pine-900); color: var(--cream); border-radius: 16px; padding: 22px 24px; }
+  .followup-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .followup-head .label { margin: 0; }
+  .status { font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); border: 1.5px solid var(--gold); padding: 5px 11px; border-radius: 999px; }
+  .followup input[type=text] { font-weight: 700; margin-bottom: 10px; }
+  .followup textarea { min-height: 230px; font-size: 1.05rem; }
+  .followup-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .followup-foot .hint { flex: 1; }
+  .followup-foot button { padding: 10px 18px; font-size: .95rem; }
+  .saved { color: #8fd3a5; font-size: .85rem; }
+
+  /* ---------- Contacts ---------- */
+  .clist { display: grid; gap: 12px; }
+  .crow {
+    display: grid; grid-template-columns: 64px 1fr auto; gap: 18px; align-items: center; cursor: pointer;
+    background: linear-gradient(180deg, rgba(24,58,43,.85), rgba(11,31,22,.92)); border: 1px solid rgba(244,236,216,.10);
+    border-radius: 16px; padding: 18px 22px;
+  }
+  .crow:hover { border-color: var(--gold); }
+  .crow .pill { text-align: center; }
+  .crow h4 { margin: 0; font-size: 1.3rem; }
+  .crow .sub { color: var(--cream-dim); font-size: .95rem; }
+  .crow .tags { margin-top: 8px; gap: 6px; }
+  .crow .chip { font-size: .75rem; padding: 4px 10px; }
+  .crow .chip.on { background: var(--pine-600); }
+  .crow .chip.maybe { border-width: 1.5px; color: var(--cream-faint); border-color: var(--cream-faint); }
+  .crow .right { text-align: right; font-size: .85rem; color: var(--cream-faint); }
+  .crow .right .status { display: inline-block; margin-bottom: 6px; }
+
+  /* ---------- Christmas decoration (inline SVG, decorative only) ---------- */
+  .deco { fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .deco .red { stroke: var(--red-hot); }
+  .deco .dotfill { fill: var(--red-hot); stroke: none; }
+  .sleigh {
+    position: absolute; top: -46px; width: 140px; height: 36px; pointer-events: none;
+    left: calc(100% - 140px); opacity: .3;
+    animation: flyby 6s ease-in-out both;
+  }
+  @keyframes flyby {
+    0%   { left: -160px; top: -30px; opacity: 0; }
+    12%  { opacity: 1; }
+    45%  { top: -50px; }
+    75%  { opacity: 1; }
+    100% { left: calc(100% - 140px); top: -46px; opacity: .3; }
+  }
+  .gifts { width: 50px; height: 48px; margin-left: 14px; vertical-align: -2px; }
+  .scroll-icon { width: 28px; height: 28px; vertical-align: -3px; margin-right: 10px; }
+  .tick { position: absolute; right: -8px; bottom: -8px; width: 22px; height: 22px; background: var(--pine-900); border-radius: 50%; }
+  .rank { position: relative; }
+  .ribbon {
+    position: absolute; top: 30px; right: -42px; width: 170px; transform: rotate(45deg);
+    background: var(--red); color: #fff8ec; text-align: center; padding: 5px 0;
+    font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none;
+  }
+  .card.met .who { padding-right: 84px; }
+  @media (prefers-reduced-motion: reduce) {
+    .sleigh { animation: none; }
+    .card, .contact { animation: none; }
+  }
+
+  @media (max-width: 900px) {
+    html { font-size: 17px; }
+    main { padding: 28px 18px 64px; }
+    .controls, .cards { grid-template-columns: 1fr; }
+    .rows { grid-template-columns: 1fr; }
+    .rows .k { border-bottom: 0; padding-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg class="sleigh deco" viewBox="0 0 140 36" aria-hidden="true" focusable="false">
+      <!-- sleigh -->
+      <path class="red" d="M6 27 L4 13 q0-3 4-3 L19 10 L21 19 L42 19 q4 0 4 4 L44 27 Z"/>
+      <path d="M1 31 H46 q6 0 6-5 M1 31 q-2 0-1-3 M12 27 V31 M36 27 V31"/>
+      <path d="M9 10 q1-7 9-3"/>
+      <!-- reins -->
+      <path d="M46 19 Q58 14 72 17 M72 17 L106 15"/>
+      <!-- reindeer 1 -->
+      <g transform="translate(62 6)">
+        <ellipse cx="12" cy="14" rx="9" ry="4.2"/>
+        <path d="M19 11 L23 5 L28 6 M23 5 L21 0 M22 2 L19 1 M24 4 L26 -1 M25 1 L28 0"/>
+        <path d="M6 18 L2 24 M9 18 L10 24 M15 18 L14 24 M18 17 L22 23 M3 13 L1 11"/>
+      </g>
+      <!-- reindeer 2 (lead, red nose) -->
+      <g transform="translate(100 4)">
+        <ellipse cx="12" cy="14" rx="9" ry="4.2"/>
+        <path d="M19 11 L23 5 L28 6 M23 5 L21 0 M22 2 L19 1 M24 4 L26 -1 M25 1 L28 0"/>
+        <path d="M6 18 L2 24 M9 18 L10 24 M15 18 L14 24 M18 17 L22 23 M3 13 L1 11"/>
+        <circle class="dotfill" cx="29" cy="6" r="1.6"/>
+      </g>
+    </svg>
+        <div class="brand">
+      <h1>Room Agent<span class="dot">.</span><svg class="gifts deco" viewBox="0 0 50 48" aria-hidden="true" focusable="false"><g transform="translate(1 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(26 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path class="red" d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(13.5 3)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g></svg></h1>
+      <p>Know who to meet before you walk in.</p>
+    </div>
+    <div class="vault" title="This page and its server never hold a secret. Steps that need one run under 1Password.">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span id="vaultText">Secrets stay in 1Password</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-view="meet" class="on">Who to meet</button>
+    <button data-view="recap">Met someone</button>
+    <button data-view="contacts">Contacts <span class="count" id="ccount">0</span></button>
+  </nav>
+
+  <!-- ================= Who to meet ================= -->
+  <section class="view on" id="view-meet">
+    <div class="panel">
+      <div class="controls">
+        <label class="field">
+          <span>Guest list (Luma Orbit export or JSON)</span>
+          <input id="path" type="text" value="samples/demo_guests.json" placeholder="guests.csv" spellcheck="false" autocomplete="off">
+        </label>
+        <button class="btn-ghost" id="pick" type="button">Choose file…</button>
+        <button class="btn-go" id="go" type="button">Work the room</button>
+      </div>
+      <input id="file" type="file" accept=".json,.csv" hidden>
+      <div class="picked" id="picked"></div>
+      <div class="log-wrap" id="prepLogWrap">
+        <div class="log-head"><span class="pulse"></span><span class="state">Working</span></div>
+        <pre class="log" id="prepLog"></pre>
+      </div>
+    </div>
+
+    <div class="results-head">
+      <h2><svg class="scroll-icon deco" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M5 3 H22 a2.5 2.5 0 0 1 0 5 H5 a2.5 2.5 0 0 1 0-5 Z M7 8 V21 M20 8 V21 M5 21 H22 a2.5 2.5 0 0 1 0 5 H5 a2.5 2.5 0 0 1 0-5 Z"/><path d="M10 12 H17 M10 15 H17 M10 18 H14"/><circle class="dotfill" cx="17.5" cy="18" r="1.6"/></svg>Your <em>top 10</em> tonight</h2>
+      <div class="meta" id="meta"></div>
+    </div>
+    <section class="cards" id="cards"></section>
+  </section>
+
+  <!-- ================= Met someone ================= -->
+  <section class="view" id="view-recap">
+    <div class="panel">
+      <label class="field" for="recapText"><span>Met someone? Paste your recap (from Who Was That) or hold the mic and talk</span></label>
+      <textarea id="recapText" placeholder="Just met … They're building … They asked … I promised …"></textarea>
+      <div class="recap-actions">
+        <button class="ptt" id="ptt" type="button" title="Hold to talk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+          <span id="pttLabel">Hold to talk</span>
+        </button>
+        <select id="lang" title="Speech language">
+          <option value="en-US">English</option>
+          <option value="ru-RU">Русский</option>
+        </select>
+        <span class="hint" id="pttHint"></span>
+        <span class="spacer"></span>
+        <button class="btn-go" id="saveRecap" type="button">Save recap</button>
+      </div>
+      <div class="log-wrap" id="recapLogWrap">
+        <div class="log-head"><span class="pulse"></span><span class="state">Working</span></div>
+        <pre class="log" id="recapLog"></pre>
+      </div>
+    </div>
+    <div id="contactCard"></div>
+  </section>
+
+  <!-- ================= Contacts ================= -->
+  <section class="view" id="view-contacts">
+    <div class="results-head" style="margin-top:0">
+      <h2>Met <em>today</em></h2>
+      <div class="meta">Tap someone to open their card</div>
+    </div>
+    <div class="clist" id="clist"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
+const twitterUrl = (t) => !t ? "" : /^https?:/i.test(t) ? t : "https://x.com/" + t.replace(/^@/, "");
+const api = async (url, opts = {}) => {
+  const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+  return res;
+};
+
+// ---------- tabs ----------
+function showView(name) {
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + name));
+  if (name === "contacts") loadContacts();
+  if (name === "meet") loadGuests();
+}
+document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
+
+// ---------- streaming log ----------
+function makeLog(wrapId, logId) {
+  const wrap = $(wrapId), log = $(logId);
+  return {
+    reset() { log.textContent = ""; },
+    line(text) {
+      const span = document.createElement("span");
+      const t = text.trimStart();
+      if (t.startsWith("▸")) span.className = "step";
+      else if (t.startsWith("$")) span.className = "cmd";
+      else if (/ERROR|FAILED|Traceback/.test(t)) span.className = "bad";
+      else if (/^Top 5|^Loaded |^Saved contact|^Re-scored|^Hosts:/.test(t)) span.className = "good";
+      span.textContent = text + "\n";
+      log.appendChild(span);
+      log.scrollTop = log.scrollHeight;
+    },
+    state(state, label) {
+      wrap.classList.add("show");
+      wrap.classList.remove("running", "ok", "err");
+      wrap.classList.add(state);
+      wrap.querySelector(".state").textContent = label;
+    },
+  };
+}
+
+// Streams a step's output into a log. onMarker gets "::xyz value" lines. Returns "ok" or "error".
+async function streamInto(log, url, body, onLine, onMarker) {
+  let result = "error";
+  try {
+    const res = await api(url, { method: "POST", body: JSON.stringify(body) });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (line.startsWith("::done")) { result = line.split(" ")[1]; continue; }
+        if (line.startsWith("::")) { onMarker && onMarker(line); continue; }
+        log.line(line);
+        onLine && onLine(line);
+      }
+    }
+  } catch (e) {
+    log.line("ERROR: " + e.message);
+  }
+  return result;
+}
+
+// ---------- Who to meet ----------
+let picked = null;
+const prepLog = makeLog("prepLogWrap", "prepLog");
+$("pick").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  picked = { filename: f.name, content: await f.text() };
+  $("path").value = f.name;
+  $("picked").textContent = `Using uploaded file: ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+};
+$("path").oninput = () => { picked = null; $("picked").textContent = ""; };
+
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  prepLog.reset();
+  prepLog.state("running", "Working the room…");
+  $("meta").textContent = "";
+  $("cards").innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>Ranking the room…</strong>Cards appear as Grok finishes each batch.</div>`;
+  const result = await streamInto(prepLog, "/api/prep", picked || { file: $("path").value.trim() },
+    (line) => { if (/batch \d+\/\d+ ranked/.test(line)) loadGuests(); });
+  prepLog.state(result === "ok" ? "ok" : "err", result === "ok" ? "Done" : "Stopped with an error");
+  await loadGuests();
+  $("go").disabled = false;
+};
+
+async function loadGuests() {
+  const data = await fetch("/api/guests?limit=10").then((r) => r.json()).catch(() => null);
+  if (!data) return;
+  const bits = [];
+  if (data.total) bits.push(`${data.ranked} of ${data.total} guests ranked`);
+  if (data.hosts) bits.push(`${data.hosts} host${data.hosts > 1 ? "s" : ""}`);
+  $("meta").textContent = bits.join(" · ");
+  const cards = $("cards");
+  if (!data.guests.length) {
+    cards.innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>No one ranked yet</strong>Pick a guest list and hit “Work the room”.</div>`;
+    return;
+  }
+  cards.innerHTML = data.guests.map((g, i) => {
+    const role = g.headline || [g.title, g.company].filter(Boolean).join(" @ ");
+    const scored = g.score !== null && g.score !== undefined;
+    const links = [
+      safeUrl(g.profile_url) && `<a href="${esc(g.profile_url)}" target="_blank" rel="noopener">Luma</a>`,
+      safeUrl(g.website) && `<a href="${esc(g.website)}" target="_blank" rel="noopener">Website</a>`,
+      g.twitter && `<a href="${esc(twitterUrl(g.twitter))}" target="_blank" rel="noopener">X</a>`,
+    ].filter(Boolean).join("");
+    const badges = [g.role === "host" && `<span class="badge host">Host</span>`, g.met_at && `<span class="badge met">Met today</span>`].filter(Boolean).join("");
+    return `
+      <article class="card ${i < 3 && scored ? "top" : ""} ${g.met_at ? "met" : ""}" style="animation-delay:${i * 50}ms">
+        ${g.met_at ? `<div class="ribbon" aria-hidden="true">Checked ✓</div>` : ""}
+        <div class="card-top">
+          <div class="rank">${i + 1}<svg class="tick deco" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="9"/><path d="M7 11.5 L10 14.5 L15.5 8"/></svg></div>
+          <div class="who">
+            <h3>${esc(g.name)}${badges ? `<span class="badges">${badges}</span>` : ""}</h3>
+            ${role ? `<div class="role">${esc(role)}</div>` : ""}
+            ${links ? `<div class="links">${links}</div>` : ""}
+          </div>
+        </div>
+        <div class="score"><div class="bar"><i data-w="${scored ? Math.max(0, Math.min(100, g.score)) : 0}"></i></div><b>${scored ? g.score : "—"}</b></div>
+        <div class="label">Why meet</div>
+        <div class="why">${esc(scored ? g.why_meet : g.role === "host" ? "Hosting tonight: knows the room and can make intros. Not scored yet." : "Not scored yet.")}</div>
+        ${scored ? `<div class="label">Opener</div><div class="opener">“${esc(g.opener)}”</div>` : ""}
+      </article>`;
+  }).join("");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    cards.querySelectorAll(".bar i").forEach((el) => { el.style.width = el.dataset.w + "%"; });
+  }));
+}
+
+// ---------- Met someone: push-to-talk (Web Speech API) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, talking = false, base = "";
+if (!SR) {
+  $("ptt").disabled = true;
+  $("pttLabel").textContent = "Voice not supported here";
+  $("pttHint").textContent = "Paste your recap instead (voice works in Chrome).";
+}
+function startTalk(e) {
+  if (!SR || talking) return;
+  e.preventDefault();
+  talking = true;
+  const box = $("recapText");
+  base = box.value && !/\s$/.test(box.value) ? box.value + " " : box.value;
+  rec = new SR();
+  rec.lang = $("lang").value;
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = (ev) => {
+    let finals = "", interim = "";
+    for (const r of ev.results) (r.isFinal ? (finals += r[0].transcript) : (interim += r[0].transcript));
+    box.value = base + finals + interim;  // text appears as you speak
+    box.scrollTop = box.scrollHeight;
+  };
+  rec.onerror = (ev) => { $("pttHint").textContent = "Mic error: " + ev.error; };
+  rec.onend = () => { talking = false; $("ptt").classList.remove("live"); $("pttLabel").textContent = "Hold to talk"; };
+  rec.start();
+  $("ptt").classList.add("live");
+  $("pttLabel").textContent = "Listening… release to stop";
+  $("pttHint").textContent = "";
+}
+function stopTalk() { if (rec && talking) rec.stop(); }
+$("ptt").addEventListener("pointerdown", startTalk);
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("ptt").addEventListener(ev, stopTalk));
+
+// ---------- Met someone: save recap ----------
+const recapLog = makeLog("recapLogWrap", "recapLog");
+$("saveRecap").onclick = async () => {
+  const transcript = $("recapText").value.trim();
+  if (!transcript) { $("recapText").focus(); return; }
+  stopTalk();
+  $("saveRecap").disabled = true;
+  recapLog.reset();
+  recapLog.state("running", "Reading your recap…");
+  $("contactCard").innerHTML = "";
+  let cid = null;
+  const result = await streamInto(recapLog, "/api/recap", { transcript }, null, (m) => {
+    if (m.startsWith("::contact ")) cid = Number(m.split(" ")[1]);
+  });
+  recapLog.state(result === "ok" ? "ok" : "err", result === "ok" ? "Saved" : "Stopped with an error");
+  if (cid) { await openContact(cid, false); $("recapText").value = ""; }
+  refreshCount();
+  $("saveRecap").disabled = false;
+};
+
+// ---------- contact card ----------
+const fmtDue = (d) => {
+  if (!d) return "";
+  const dt = new Date(d + "T12:00:00");
+  return isNaN(dt) ? d : "by " + dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+};
+const promiseList = (ps) => !ps.length ? null :
+  `<ul>${ps.map((p) => `<li>${esc(p.what)}${p.due_date ? ` <span class="due">${esc(fmtDue(p.due_date))}</span>` : ""}</li>`).join("")}</ul>`;
+
+let current = null;
+async function openContact(cid, switchTab = true) {
+  current = await api("/api/contacts/" + cid).then((r) => r.json());
+  if (switchTab) showView("recap");
+  renderContact();
+  $("contactCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderContact() {
+  const c = current;
+  const sub = [c.role && c.company ? `${c.role} @ ${c.company}` : c.role || c.company, c.stage, c.city].filter(Boolean).join(" · ");
+  const reach = [
+    c.email && `✉ ${esc(c.email)}`, c.phone && `☎ ${esc(c.phone)}`,
+    c.telegram && `Telegram ${esc(c.telegram)}`, c.linkedin_handle && `LinkedIn ${esc(c.linkedin_handle)}`,
+  ].filter(Boolean).join(" &nbsp;·&nbsp; ");
+  const mine = c.promises.filter((p) => p.direction === "me_to_them");
+  const theirs = c.promises.filter((p) => p.direction === "them_to_me");
+  const row = (k, v) => `<div class="k">${k}</div><div class="v ${v ? "" : "none"}">${v || "Not mentioned"}</div>`;
+  const offer = [c.offer && esc(c.offer), c.intros.length && `Intros: ${c.intros.map(esc).join("; ")}`].filter(Boolean).join("<br>");
+  const confirmed = c.tags.filter((t) => t.status === "confirmed");
+  const suggested = c.tags.filter((t) => t.status !== "confirmed");
+  const d = c.draft;
+
+  $("contactCard").innerHTML = `
+    <article class="contact">
+      <div class="contact-head">
+        <div>
+          <h2>${esc(c.name || "Unknown name")}</h2>
+          ${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
+          ${c.building ? `<div class="building">Building: ${esc(c.building)}</div>` : ""}
+        </div>
+        <div class="pills">
+          ${c.priority ? `<span class="pill ${esc(c.priority)}">${esc(c.priority)}</span>` : ""}
+          ${c.warmth ? `<span class="pill ${esc(c.warmth)}">${esc(c.warmth)}</span>` : ""}
+          ${c.language ? `<span class="pill nomatch">${c.language === "ru" ? "RU" : "EN"}</span>` : ""}
+          ${c.guest_id ? `<span class="pill match">On guest list${c.guest_role === "host" ? " · Host" : ""}</span>` : `<span class="pill nomatch">Not on guest list</span>`}
+        </div>
+      </div>
+      <div class="rows">
+        ${row("Their ask", c.ask && esc(c.ask))}
+        ${row("Your offer", offer)}
+        ${row("You promised", promiseList(mine))}
+        ${row("They promised", promiseList(theirs))}
+        ${row("Personal hook", c.hook && esc(c.hook))}
+        ${row("Reach", reach)}
+      </div>
+      <div class="tags">
+        ${confirmed.map((t) => `<span class="chip on">${esc(t.tag)}<span class="x" data-remove="${esc(t.tag)}" title="Remove">✕</span></span>`).join("")}
+        ${suggested.map((t) => `<button class="chip maybe" data-confirm="${esc(t.tag)}" title="Tap to confirm">+ ${esc(t.tag)}?</button>`).join("")}
+        <input type="text" class="tag-input" id="newTag" placeholder="+ add your own tag">
+      </div>
+      ${d ? `
+      <div class="followup">
+        <div class="followup-head">
+          <span class="label">Follow-up</span>
+          <span class="status">${esc(d.status.replace("_", " "))}</span>
+        </div>
+        <input type="text" id="draftSubject" value="${esc(d.subject)}">
+        <textarea id="draftBody">${esc(d.body)}</textarea>
+        <div class="followup-foot">
+          <span class="hint">${c.suggested_send_time ? `Suggested send: ${esc(c.suggested_send_time)}. ` : ""}Nothing is sent until you approve it.</span>
+          <span class="saved" id="draftSaved"></span>
+          <button class="btn-ghost" id="saveDraft" type="button">Save edits</button>
+        </div>
+      </div>` : ""}
+    </article>`;
+
+  const card = $("contactCard");
+  card.querySelectorAll("[data-confirm]").forEach((b) => (b.onclick = () => setTag(b.dataset.confirm, "confirm")));
+  card.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => setTag(b.dataset.remove, "remove")));
+  $("newTag").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) setTag(e.target.value.trim(), "add"); };
+  if (d) {
+    const save = async () => {
+      const subject = $("draftSubject").value, body = $("draftBody").value;
+      if (subject === current.draft.subject && body === current.draft.body) return;
+      current.draft = await api("/api/drafts/" + d.id, { method: "PUT", body: JSON.stringify({ subject, body }) }).then((r) => r.json());
+      $("draftSaved").textContent = "Saved ✓";
+      setTimeout(() => { const el = $("draftSaved"); if (el) el.textContent = ""; }, 2000);
+    };
+    $("saveDraft").onclick = save;
+    $("draftSubject").onblur = save;
+    $("draftBody").onblur = save;
+  }
+}
+
+async function setTag(tag, action) {
+  current.tags = await api(`/api/contacts/${current.id}/tags`, { method: "POST", body: JSON.stringify({ tag, action }) }).then((r) => r.json());
+  const keepFocus = action === "add";
+  renderContact();
+  if (keepFocus) $("newTag").focus();
+}
+
+// ---------- Contacts ----------
+async function loadContacts() {
+  const { contacts } = await fetch("/api/contacts").then((r) => r.json()).catch(() => ({ contacts: [] }));
+  $("ccount").textContent = contacts.length;
+  const list = $("clist");
+  if (!contacts.length) {
+    list.innerHTML = `<div class="empty"><strong>Nobody yet</strong>Save a recap in “Met someone” and they show up here.</div>`;
+    return;
+  }
+  list.innerHTML = contacts.map((c) => {
+    const sub = [c.role && c.company ? `${c.role} @ ${c.company}` : c.role || c.company].filter(Boolean).join("");
+    const time = (c.created_at || "").slice(11, 16);
+    return `
+      <div class="crow" data-id="${c.id}">
+        <span class="pill ${esc(c.priority || "P3")}">${esc(c.priority || "—")}</span>
+        <div>
+          <h4>${esc(c.name || "Unknown name")}</h4>
+          ${sub ? `<div class="sub">${esc(sub)}${c.warmth ? ` · ${esc(c.warmth)}` : ""}</div>` : ""}
+          ${c.tags.length ? `<div class="tags">${c.tags.map((t) => `<span class="chip ${t.status === "confirmed" ? "on" : "maybe"}">${esc(t.tag)}${t.status === "confirmed" ? "" : "?"}</span>`).join("")}</div>` : ""}
+        </div>
+        <div class="right">
+          ${c.draft_status ? `<span class="status">${esc(c.draft_status.replace("_", " "))}</span><br>` : ""}
+          met ${esc(time)}
+        </div>
+      </div>`;
+  }).join("");
+  list.querySelectorAll(".crow").forEach((r) => (r.onclick = () => openContact(Number(r.dataset.id))));
+}
+async function refreshCount() {
+  const { contacts } = await fetch("/api/contacts").then((r) => r.json()).catch(() => ({ contacts: [] }));
+  $("ccount").textContent = contacts.length;
+}
+
+fetch("/api/status").then((r) => r.json()).then((s) => {
+  if (s.mock) $("vaultText").textContent = "Mock mode: no Grok, no secrets";
+}).catch(() => {});
+loadGuests();
+refreshCount();
+</script>
+</body>
+</html>
