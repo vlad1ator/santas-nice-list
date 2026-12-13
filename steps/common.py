@@ -135,6 +135,39 @@ def all_secret_names():
     return sorted({n for s in (load_config().get("steps") or {}).values() for n in (s.get("secrets") or [])})
 
 
+ENV_PATH = ROOT / ".env"  # gitignored. KEY=VALUE lines; .env.example lists the names
+
+
+def _read_env_file():
+    out = {}
+    if not ENV_PATH.exists():
+        return out
+    for line in ENV_PATH.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        if k.startswith("export "):
+            k = k[len("export "):].strip()
+        out[k] = v.strip().strip('"').strip("'")
+    return out
+
+
+def secret_names_available():
+    """NAMES of secrets that are set in .env. The server uses this; it never keeps values."""
+    in_file = {k for k, v in _read_env_file().items() if v}
+    return sorted(n for n in all_secret_names() if n in in_file)
+
+
+def load_step_secrets(step):
+    """Inside a step process only: load the secrets config.json maps to this step, and nothing else."""
+    allowed = set(step_secret_names(step))
+    for k, v in _read_env_file().items():
+        if k in allowed and v:
+            os.environ[k] = v
+
+
 class Tee(io.TextIOBase):
     """Pass output through, and keep a copy so the leak check can scan this step's own log."""
     def __init__(self, inner):
@@ -171,6 +204,8 @@ def leak_check(step, output_text):
 def run_main(step, fn):
     """Run a step's main(), then leak-check it and record the run (names, counts, never values)."""
     started = datetime.datetime.now().isoformat(" ", "seconds")
+    if "--mock" not in sys.argv:  # mock runs need no secrets at all
+        load_step_secrets(step)
     tee = Tee(sys.stdout)
     sys.stdout = tee
     code, result, note = 0, "ok", ""

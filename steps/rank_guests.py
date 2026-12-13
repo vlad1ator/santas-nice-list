@@ -1,7 +1,6 @@
 """Rank guests with Grok: score 0-100, one-line "why meet", suggested opener.
 
-Needs XAI_API_KEY, which only exists when run under 1Password:
-    op run --environment <room-ai ID> -- python3 steps/rank_guests.py
+Needs XAI_API_KEY in .env (loaded into this step's process only).
 
 Only public guest fields and me.md go to the model. The key is never printed.
 --mock skips Grok and uses keyword overlap (for testing the pipeline without keys).
@@ -144,8 +143,8 @@ def main():
     else:
         key = os.environ.get("XAI_API_KEY")
         if not key:
-            sys.exit("ERROR: XAI_API_KEY is not set. Run this under: op run --environment <room-ai ID> -- ...")
-        print("XAI_API_KEY present (injected by 1Password, value not shown)")
+            sys.exit("ERROR: XAI_API_KEY is not set. Add it to .env (see .env.example).")
+        print("XAI_API_KEY present (loaded from .env, value not shown)")
         from openai import OpenAI
         client = OpenAI(api_key=key, base_url="https://api.x.ai/v1", timeout=120)
 

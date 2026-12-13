@@ -11,4 +11,5 @@ real_guests.json
 # safety net: secrets never live in files here
 .env
 .env.*
+!.env.example
 recaps/

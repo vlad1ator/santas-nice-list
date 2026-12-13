@@ -1,7 +1,6 @@
 """Turn a spoken/pasted recap of a conversation into a contact, promises, tags and a follow-up draft.
 
-Needs XAI_API_KEY, which only exists when run under 1Password:
-    op run --environment <room-ai ID> -- python3 steps/recap.py <transcript.txt>
+Needs XAI_API_KEY in .env (loaded into this step's process only).
 
 What goes to Grok: the transcript, me.md, and guest names + roles (public guest list). Nothing else.
 The draft is saved with status "pending_approval": nothing is ever sent from here.
@@ -126,8 +125,8 @@ def main():
 
     key = os.environ.get("XAI_API_KEY")
     if not key:
-        sys.exit("ERROR: XAI_API_KEY is not set. Run this under: op run --environment <room-ai ID> -- ...")
-    print("XAI_API_KEY present (injected by 1Password, value not shown)")
+        sys.exit("ERROR: XAI_API_KEY is not set. Add it to .env (see .env.example).")
+    print("XAI_API_KEY present (loaded from .env, value not shown)")
 
     cfg = load_config()
     model = cfg.get("model", "grok-4.7")

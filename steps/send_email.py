@@ -1,7 +1,6 @@
 """Send ONE approved follow-up draft from Gmail.
 
-Needs GMAIL_ADDRESS and GMAIL_APP_PASSWORD, which only exist when run under 1Password:
-    op run --environment <room-send ID> -- python3 steps/send_email.py --draft-id N
+Needs GMAIL_ADDRESS and GMAIL_APP_PASSWORD in .env (loaded into this step's process only).
 
 - No AI in this step. Nothing goes to Grok.
 - Only sends a draft whose status is "approved" (set by the server when you click Approve & send).
@@ -49,8 +48,8 @@ def main():
     sender = os.environ.get("GMAIL_ADDRESS")
     password = os.environ.get("GMAIL_APP_PASSWORD")
     if not sender or not password:
-        sys.exit("ERROR: Gmail credentials not set. Run under: op run --environment <room-send ID> -- ...")
-    print("GMAIL_ADDRESS and GMAIL_APP_PASSWORD present (injected by 1Password, values not shown)")
+        sys.exit("ERROR: Gmail credentials not set. Add them to .env (see .env.example).")
+    print("GMAIL_ADDRESS and GMAIL_APP_PASSWORD present (loaded from .env, values not shown)")
 
     demo_safe = bool(load_config().get("demo_safe", True))
     intended = f"{row['contact_name']} <{to_email}>"

@@ -340,11 +340,11 @@
     </svg>
         <div class="brand">
       <h1>Santa's Nice List<span class="dot">.</span><svg class="gifts deco" viewBox="0 0 50 48" aria-hidden="true" focusable="false"><g transform="translate(1 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(26 25)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path class="red" d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g><g transform="translate(13.5 3)"><rect x="1" y="6" width="20" height="15" rx="1.5"/><rect x="0" y="6" width="22" height="4.5" rx="1"/><path d="M11 6 V21 M11 6 q-7-6-7-1 q2 2 7 1 M11 6 q7-6 7-1 q-2 2-7 1"/></g></svg></h1>
-      <p>Your agent works the room. 1Password keeps the keys.</p>
+      <p>Your agent works the room. The AI never sees your keys.</p>
     </div>
-    <div class="vault" title="This page and its server never hold a secret. Steps that need one run under 1Password.">
+    <div class="vault" title="This page and its server never hold a secret. Each step loads only the keys it needs, in its own process.">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-      <span id="vaultText">Secrets stay in 1Password</span>
+      <span id="vaultText">The AI never sees a secret</span>
     </div>
   </header>
 
@@ -419,7 +419,7 @@
   <section class="view" id="view-access">
     <div class="results-head" style="margin-top:0">
       <h2>Who sees <em>what</em></h2>
-      <div class="meta">Each step gets only the secrets it needs. Names only: values never leave 1Password.</div>
+      <div class="meta">Each step gets only the secrets it needs. Names only: values never reach this page or the model.</div>
     </div>
     <div class="panel"><table class="access" id="accessTable"></table>
       <div class="access-foot" id="accessFoot"></div>
@@ -800,13 +800,11 @@ async function refreshCount() {
 // ---------- Access: who sees what ----------
 async function loadAccess() {
   const a = await fetch("/api/access").then((r) => r.json());
-  const env = (e) => !e ? `<span class="envchip none">none</span>` : `<span class="envchip ${e === "room-send" ? "send" : "ai"}">${esc(e)}</span>`;
   $("accessTable").innerHTML = `
-    <tr><th>Step</th><th>1Password Environment</th><th>Secret names it can read</th><th>What goes to Grok</th><th>Last run</th><th>Leak check</th></tr>
+    <tr><th>Step</th><th>Secret names it can read</th><th>What goes to Grok</th><th>Last run</th><th>Leak check</th></tr>
     ${a.steps.map((s) => `
       <tr>
         <td>${esc(s.step)}</td>
-        <td>${env(s.environment)}</td>
         <td>${s.secrets.length ? s.secrets.map((n) => `<span class="secretname">${esc(n)}</span>`).join("") : `<span class="muted">none</span>`}
           ${s.secrets_seen ? `<div class="muted">${s.secrets_seen.length ? "Seen at runtime: " + s.secrets_seen.map(esc).join(", ") : "Seen at runtime: no secrets"}</div>` : ""}</td>
         <td>${esc(s.to_grok)}</td>
@@ -814,7 +812,7 @@ async function loadAccess() {
         <td>${s.runs ? `<span class="${s.leaks ? "leakN" : "leak0"}">Secrets leaked: ${s.leaks}</span><div class="muted">${s.runs} run${s.runs > 1 ? "s" : ""} checked</div>` : `<span class="muted">—</span>`}</td>
       </tr>`).join("")}`;
   $("accessFoot").innerHTML = `
-    <div>Web server process: <b class="${a.server_secrets.length ? "leakN" : "leak0"}">${a.server_secrets.length ? "holds " + a.server_secrets.map(esc).join(", ") : "holds no secrets"}</b>. It only starts steps through <code>op run</code>.</div>
+    <div>Web server process: <b class="${a.server_secrets.length ? "leakN" : "leak0"}">${a.server_secrets.length ? "holds " + a.server_secrets.map(esc).join(", ") : "holds no secrets"}</b>. Each step runs in its own process and loads only its own keys from <code>.env</code>.</div>
     <div>Leak check: before each step exits, it compares its own secret values against every Grok request, room.db and its own output, and reports only a count.</div>
     <div>${a.demo_safe ? `<span class="demo-safe">DEMO_SAFE is on:</span> every email goes to your own inbox, tagged [for: …].` : `<span class="noemail">DEMO_SAFE is off:</span> emails go to the real recipient.`}</div>`;
 }

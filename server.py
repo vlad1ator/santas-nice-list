@@ -1,17 +1,16 @@
 """Santa's Nice List web server. Holds NO secrets.
 
-Steps that need secrets run as separate processes under 1Password:
-    op run --environment <ID> -- python3 steps/<step>.py
+Every step runs as a separate process. The server strips secret names from the environment it
+hands to a step, and the step loads only its own secrets from .env (see config.json "steps").
 The secret values exist only inside that child process.
 
 Run:  .venv/bin/uvicorn server:app --port 8000
-      ROOM_MOCK=1 .venv/bin/uvicorn server:app --port 8000   (rank without Grok/1Password)
+      ROOM_MOCK=1 .venv/bin/uvicorn server:app --port 8000   (rank without Grok, no secrets needed)
 """
 import datetime
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -28,7 +27,8 @@ RECAPS = ROOT / "recaps"
 MOCK = os.environ.get("ROOM_MOCK") == "1"
 
 sys.path.insert(0, str(STEPS))
-from common import all_secret_names, connect, looks_like_injection  # noqa: E402  (no secrets, names only)
+from common import (all_secret_names, connect, looks_like_injection,  # noqa: E402  (no secrets, names only)
+                    secret_names_available, step_secret_names)
 
 app = FastAPI(title="Santa's Nice List")
 prep_lock = threading.Lock()
@@ -40,35 +40,23 @@ def config():
     return json.loads((ROOT / "config.json").read_text())
 
 
-def env_id(name):
-    """Return the 1Password Environment ID for a step, or None if not configured yet."""
-    value = (config().get("environments") or {}).get(name, "")
-    return None if not value or value.startswith("PASTE_") else value
+def step_cmd(script, extra=()):
+    return [sys.executable, "-u", str(STEPS / script), *map(str, extra)]
 
 
-def step_cmd(script, environment=None, extra=()):
-    py = [sys.executable, "-u", str(STEPS / script), *map(str, extra)]
-    if environment is None:
-        return py
-    return ["op", "run", "--environment", environment, "--", *py]
-
-
-def step_env(step):
-    """Which 1Password Environment a step runs under, from config.json's step map."""
-    return ((config().get("steps") or {}).get(step) or {}).get("environment")
+def child_env():
+    """The server's environment minus every secret name: a step gets only what it loads itself."""
+    secret = set(all_secret_names())
+    return {k: v for k, v in os.environ.items() if k not in secret}
 
 
 def secret_cmd(step, script, extra=()):
-    """Command for a step that needs secrets, or (None, error) if 1Password isn't ready."""
-    env_name = step_env(step)
-    if not env_name:
-        return None, f"ERROR: no 1Password Environment mapped to {step} in config.json"
-    eid = env_id(env_name)
-    if not eid:
-        return None, f"ERROR: paste your {env_name} Environment ID into config.json"
-    if not shutil.which("op"):
-        return None, "ERROR: 1Password CLI (op) not found on PATH"
-    return step_cmd(script, eid, extra), None
+    """Command for a step that needs secrets, or (None, error) if they aren't in .env yet."""
+    have = set(secret_names_available())
+    missing = [n for n in step_secret_names(step) if n not in have]
+    if missing:
+        return None, f"ERROR: add {', '.join(missing)} to .env (see .env.example)"
+    return step_cmd(script, extra), None
 
 
 def run_step(label, cmd):
@@ -77,7 +65,8 @@ def run_step(label, cmd):
     shown = " ".join("python3" if c == sys.executable else Path(c).name if c.startswith(str(ROOT)) else c for c in cmd)
     yield f"  $ {shown}"
     try:
-        proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        proc = subprocess.Popen(cmd, cwd=ROOT, env=child_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, bufsize=1)
     except FileNotFoundError as e:
         yield f"  ERROR: {e.filename} not found"
         yield 127
@@ -154,7 +143,7 @@ def prep(req: PrepRequest):
         steps.append(("Ranking guests (MOCK MODE, no Grok)", step_cmd("rank_guests.py", extra=["--mock"]), None))
     else:
         cmd, err = secret_cmd("rank_guests", "rank_guests.py")
-        steps.append(("Ranking guests with Grok (1Password injects XAI_API_KEY into this step only)", cmd, err))
+        steps.append(("Ranking guests with Grok (only XAI_API_KEY is loaded into this step)", cmd, err))
     return stream_steps(prep_lock, steps)
 
 
@@ -219,7 +208,7 @@ def recap(req: RecapRequest):
     path = RECAPS / f"recap-{datetime.datetime.now():%Y%m%d-%H%M%S-%f}.txt"
     path.write_text(text, encoding="utf-8")  # passed by path: keeps it out of argv / process lists
     cmd, err = secret_cmd("recap", "recap.py", extra=[path])
-    return stream_steps(recap_lock, [("Reading your recap with Grok (1Password injects XAI_API_KEY into this step only)", cmd, err)])
+    return stream_steps(recap_lock, [("Reading your recap with Grok (only XAI_API_KEY is loaded into this step)", cmd, err)])
 
 
 def contact_card(con, cid):
@@ -315,7 +304,7 @@ def edit_draft(did: int, req: DraftEdit):
 
 @app.post("/api/send/{did}")
 def send(did: int):
-    """Your click is the approval: mark the draft approved, then send it in a separate room-send process."""
+    """Your click is the approval: mark the draft approved, then send it in a separate process."""
     con = connect()
     try:
         d = con.execute("SELECT d.id, d.status, c.name, c.email FROM drafts d JOIN contacts c ON c.id = d.contact_id WHERE d.id = ?",
@@ -333,7 +322,7 @@ def send(did: int):
     finally:
         con.close()
     cmd, err = secret_cmd("send_email", "send_email.py", extra=["--draft-id", did])
-    label = "Sending from Gmail (1Password injects GMAIL_ADDRESS + GMAIL_APP_PASSWORD into this step only)"
+    label = "Sending from Gmail (only GMAIL_ADDRESS + GMAIL_APP_PASSWORD are loaded into this step)"
     return stream_steps(send_lock, [(label, cmd, err)])
 
 
@@ -349,7 +338,7 @@ def access():
             last = con.execute("SELECT * FROM runs WHERE step = ? ORDER BY id DESC LIMIT 1", (step,)).fetchone()
             leaks = con.execute("SELECT COALESCE(SUM(leaks), 0), COUNT(*) FROM runs WHERE step = ?", (step,)).fetchone()
             rows.append({
-                "step": step, "environment": s.get("environment"), "secrets": s.get("secrets") or [],
+                "step": step, "secrets": s.get("secrets") or [],
                 "to_grok": s.get("to_grok", ""),
                 "last_run": last["finished_at"] if last else None, "result": last["result"] if last else None,
                 "note": last["note"] if last else "",
@@ -380,5 +369,7 @@ def stats():
 
 @app.get("/api/status")
 def status():
-    return {"mock": MOCK, "demo_safe": bool(config().get("demo_safe", True)), "room_ai_configured": bool(env_id("room-ai")),
-            "room_send_configured": bool(env_id("room-send")), "op_installed": bool(shutil.which("op"))}
+    have = set(secret_names_available())
+    return {"mock": MOCK, "demo_safe": bool(config().get("demo_safe", True)),
+            "ai_configured": all(n in have for n in step_secret_names("recap")),
+            "send_configured": all(n in have for n in step_secret_names("send_email"))}
